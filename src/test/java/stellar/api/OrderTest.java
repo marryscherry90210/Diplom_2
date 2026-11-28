@@ -1,49 +1,59 @@
 package stellar.api;
 
-import io.qameta.allure.Description;
 import io.qameta.allure.Epic;
-import io.restassured.response.Response;
+import io.qameta.allure.junit4.DisplayName;
+import io.restassured.response.ValidatableResponse;
 import org.junit.Test;
 
 import java.util.List;
-import java.util.UUID;
 
 import static org.hamcrest.Matchers.emptyOrNullString;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.notNullValue;
 
 @Epic("Создание заказа")
 public class OrderTest extends ApiTestSupport {
     @Test
-    @Description("Заказ с ингредиентами от авторизованного пользователя")
+    @DisplayName("Заказ с ингредиентами от авторизованного пользователя")
     public void createsOrderWithAuthorization() {
         String token = registeredUser();
-        assertCreated(api.order(api.ingredients(), token));
+        assertCreated(api.order(api.ingredients(), token).then())
+                .body("order.owner", notNullValue());
     }
 
     @Test
-    @Description("Заказ с ингредиентами от гостя")
+    @DisplayName("Заказ с ингредиентами от гостя")
     public void createsOrderWithoutAuthorization() {
-        assertCreated(api.order(api.ingredients(), null));
+        assertCreated(api.order(api.ingredients(), null).then());
     }
 
     @Test
-    @Description("Заказ без ингредиентов")
-    public void rejectsEmptyOrder() {
-        api.order(List.of(), registeredUser()).then().statusCode(400)
+    @DisplayName("Заказ без ингредиентов с авторизацией")
+    public void rejectsEmptyOrderWithAuthorization() {
+        assertNoIngredients(api.order(List.of(), registeredUser()).then());
+    }
+
+    @Test
+    @DisplayName("Заказ без ингредиентов от гостя")
+    public void rejectsEmptyGuestOrder() {
+        assertNoIngredients(api.order(List.of(), null).then());
+    }
+
+    @Test
+    @DisplayName("Заказ с хешем ингредиента неверного формата")
+    public void rejectsInvalidIngredientHash() {
+        api.order(List.of("invalid_hash_123"), registeredUser()).then().statusCode(500);
+    }
+
+    private void assertNoIngredients(ValidatableResponse response) {
+        response.statusCode(400)
                 .body("success", is(false), "message", is("Ingredient ids must be provided"));
     }
 
-    @Test
-    @Description("Заказ с несуществующим хешем ингредиента")
-    public void rejectsUnknownIngredient() {
-        String unknownId = UUID.randomUUID().toString().replace("-", "").substring(0, 24);
-        api.order(List.of(unknownId), registeredUser()).then().statusCode(500);
-    }
-
-    private void assertCreated(Response response) {
-        response.then().statusCode(200).body("success", is(true),
+    private ValidatableResponse assertCreated(ValidatableResponse response) {
+        return response.statusCode(200).body("success", is(true),
                 "name", not(emptyOrNullString()), "order.number", greaterThan(0));
     }
 }
