@@ -4,29 +4,32 @@ import io.qameta.allure.Epic;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
+import stellar.api.RegistrationPayload.Field;
 
 import java.util.List;
 
+import static org.apache.http.HttpStatus.SC_FORBIDDEN;
 import static org.hamcrest.Matchers.is;
 
 @Epic("Регистрация")
 @RunWith(Parameterized.class)
 public class RequiredFieldTest extends ApiTestSupport {
     @Parameterized.Parameters(name = "без поля {0}")
-    public static List<String> fields() {
-        return List.of("email", "password", "name");
+    public static List<Field> fields() {
+        return List.of(Field.values());
     }
 
-    private final String field;
+    private final Field field;
 
-    public RequiredFieldTest(String field) {
+    public RequiredFieldTest(Field field) {
         this.field = field;
     }
 
     @Test
     public void rejectsRegistrationWithoutRequiredField() {
-        user.remove(field);
-        register(user).then().statusCode(403)
+        register(user.without(field))
+                .then()
+                .statusCode(SC_FORBIDDEN)
                 .body("success", is(false), "message", is("Email, password and name are required fields"));
     }
 }
